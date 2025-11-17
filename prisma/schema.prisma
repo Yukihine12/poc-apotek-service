@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// --- 1. Tabel Role/Jabatan (Source: 47) ---
+model Role {
+  id          Int      @id @default(autoincrement())
+  code        String?  @unique @db.VarChar(20) // Contoh: '0001'
+  name        String   @db.VarChar(50)         // admin, kasir
+  description String?  @db.Text
+  users       User[]   // Relasi ke User (Satu role punya banyak user)
+
+  @@map("roles") // Nama tabel di database nanti jadi 'roles'
+}
+
+// --- 2. Tabel User (Source: 46) ---
+model User {
+  id        Int      @id @default(autoincrement())
+  username  String   @unique @db.VarChar(50)
+  password  String   @db.VarChar(255)
+  fullName  String?  @db.VarChar(100)
+  roleId    Int?
+  role      Role?    @relation(fields: [roleId], references: [id])
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@map("users")
+}
+
+// --- 3. Tabel Kategori Barang (Source: 6) ---
+model Category {
+  id       Int       @id @default(autoincrement())
+  code     String?   @unique @db.VarChar(20)
+  name     String    @db.VarChar(100)
+  products Product[] // Relasi: Satu kategori punya banyak produk
+
+  @@map("categories")
+}
+
+// --- 4. Tabel Brand/Merek (Source: 7) ---
+model Brand {
+  id       Int       @id @default(autoincrement())
+  code     String?   @unique @db.VarChar(20)
+  name     String    @db.VarChar(100)
+  products Product[] // Relasi: Satu brand punya banyak produk
+
+  @@map("brands")
+}
+
+// --- 5. Tabel Supplier (Source: 17) ---
+model Supplier {
+  id        Int      @id @default(autoincrement())
+  code      String?  @unique @db.VarChar(20)
+  name      String   @db.VarChar(100)
+  phone     String?  @db.VarChar(20)
+  address   String?  @db.Text
+  createdAt DateTime @default(now())
+
+  @@map("suppliers")
+}
+
+// --- 6. Tabel Pelanggan (Source: 24 & PDF Hal 28) ---
+model Customer {
+  id        Int      @id @default(autoincrement())
+  code      String?  @unique @db.VarChar(20)
+  name      String   @db.VarChar(100)
+  phone     String?  @db.VarChar(20)
+  email     String?  @db.VarChar(100)
+  address   String?  @db.Text
+  status    String?  @default("active") @db.VarChar(20)
+  createdAt DateTime @default(now())
+
+  @@map("customers")
+}
+
+// --- 7. Tabel Barang/Produk (Utama) ---
+model Product {
+  id         Int       @id @default(autoincrement())
+  sku        String    @unique @db.VarChar(50)
+  name       String    @db.VarChar(150)
+  price      Decimal   @db.Decimal(15, 2) // Harga Jual
+  buyPrice   Decimal   @default(0) @db.Decimal(15, 2) // Harga Beli
+  stock      Int       @default(0)
+  
+  // Relasi (Foreign Keys)
+  categoryId Int?
+  category   Category? @relation(fields: [categoryId], references: [id])
+  brandId    Int?
+  brand      Brand?    @relation(fields: [brandId], references: [id])
+  
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@map("products")
+}
+
+// --- 8. Metode Pembayaran (Source: 51) ---
+// Kita pakai Enum biar lebih aman datanya daripada CHECK constraint manual
+enum PaymentType {
+  cash
+  bank
+  card
+  ewallet
+}
+
+model PaymentMethod {
+  id   Int         @id @default(autoincrement())
+  name String      @db.VarChar(50) // BCA, Cash, GoPay
+  type PaymentType // Menggunakan Enum di atas
+
+  @@map("payment_methods")
+}
+
+// --- 9. Tipe Pengeluaran Operasional (Source: 29) ---
+model ExpenseType {
+  id   Int    @id @default(autoincrement())
+  name String @db.VarChar(100) // Listrik, Sewa, Gaji
+
+  @@map("expense_types")
+}
