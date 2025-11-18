@@ -1,77 +1,52 @@
 import prisma from "../prisma.js";
 
-// 1. GET: Ambil Semua Produk
-export const getProducts = async (req, res) => {
-    try {
-        const response = await prisma.product.findMany();
-        res.status(200).json(response);
-    } catch (error) {
-        res.status(500).json({ msg: error.message });
-    }
+// Hanya logika, tidak ada req/res
+export const getAllProductsLogic = async () => {
+    return await prisma.product.findMany();
 };
 
-// 2. GET: Ambil Satu Produk by ID
-export const getProductById = async (req, res) => {
-    try {
-        const response = await prisma.product.findUnique({
-            where: {
-                id: parseInt(req.params.id)
-            }
-        });
-        res.status(200).json(response);
-    } catch (error) {
-        res.status(404).json({ msg: "Produk tidak ditemukan" });
-    }
+// Hanya logika, butuh id
+export const getProductByIdLogic = async (id) => {
+    return await prisma.product.findUnique({
+        where: {
+            id: parseInt(id)
+        }
+    });
 };
 
-// 3. POST: Tambah Produk Baru
-export const createProduct = async (req, res) => {
-    const { sku, name, price, stock } = req.body;
-    try {
-        const product = await prisma.product.create({
-            data: {
-                sku,
-                name,
-                price: parseFloat(price), // Pastikan jadi angka
-                stock: parseInt(stock)
-            }
-        });
-        res.status(201).json({ msg: "Produk Berhasil Disimpan", data: product });
-    } catch (error) {
-        res.status(400).json({ msg: error.message });
-    }
+// Hanya logika, butuh data dari body
+export const createProductLogic = async (productData) => {
+    const { sku, name, price, stock } = productData;
+    return await prisma.product.create({
+        data: {
+            sku,
+            name,
+            price: parseFloat(price),
+            stock: parseInt(stock)
+        }
+    });
 };
 
-// 4. PATCH: Update Produk
-export const updateProduct = async (req, res) => {
-    const { name, price, stock } = req.body;
-    try {
-        const product = await prisma.product.update({
-            where: {
-                id: parseInt(req.params.id)
-            },
-            data: {
-                name,
-                price: parseFloat(price),
-                stock: parseInt(stock)
-            }
-        });
-        res.status(200).json({ msg: "Produk Berhasil Diupdate", data: product });
-    } catch (error) {
-        res.status(400).json({ msg: "Gagal Update Produk" });
-    }
+// Hanya logika, butuh id dan data
+export const updateProductLogic = async (id, productData) => {
+    const { name, price, stock } = productData;
+    return await prisma.product.update({
+        where: {
+            id: parseInt(id)
+        },
+        data: {
+            name,
+            price: parseFloat(price),
+            stock: parseInt(stock)
+        }
+    });
 };
 
-// 5. DELETE: Hapus Produk
-export const deleteProduct = async (req, res) => {
-    try {
-        await prisma.product.delete({
-            where: {
-                id: parseInt(req.params.id)
-            }
-        });
-        res.status(200).json({ msg: "Produk Dihapus" });
-    } catch (error) {
-        res.status(400).json({ msg: "Gagal Hapus Produk" });
-    }
+// Hanya logika, butuh id
+export const deleteProductLogic = async (id) => {
+    return await prisma.product.delete({
+        where: {
+            id: parseInt(id)
+        }
+    });
 };

@@ -5,14 +5,14 @@ import {
     createProduct, 
     updateProduct, 
     deleteProduct 
-} from "../controllers/productController.js";
+} from "../handlers/productHandler.js";
 
 const router = express.Router();
 
-router.get('/products', getProducts);          // Lihat semua
-router.get('/products/:id', getProductById);   // Lihat satu
-router.post('/products', createProduct);       // Tambah
-router.patch('/products/:id', updateProduct);  // Edit
-router.delete('/products/:id', deleteProduct); // Hapus
+router.get('/products', getProducts);
+router.get('/products/:id', getProductById);
+router.post('/products', createProduct);
+router.patch('/products/:id', updateProduct);
+router.delete('/products/:id', deleteProduct);
 
 export default router;
