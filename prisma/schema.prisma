@@ -7,18 +7,19 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// --- 1. Tabel Role/Jabatan (Source: 47) ---
+// ==================== AUTH ====================
 model Role {
   id          Int      @id @default(autoincrement())
-  code        String?  @unique @db.VarChar(20) // Contoh: '0001'
-  name        String   @db.VarChar(50)         // admin, kasir
+  code        String?  @unique @db.VarChar(20)
+  name        String   @db.VarChar(50)
   description String?  @db.Text
-  users       User[]   // Relasi ke User (Satu role punya banyak user)
+  users       User[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  @@map("roles") // Nama tabel di database nanti jadi 'roles'
+  @@map("roles")
 }
 
-// --- 2. Tabel User (Source: 46) ---
 model User {
   id        Int      @id @default(autoincrement())
   username  String   @unique @db.VarChar(50)
@@ -28,43 +29,51 @@ model User {
   role      Role?    @relation(fields: [roleId], references: [id])
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  purchases      Purchase[]
+  sales          Sale[]
+  stockMovements StockMovement[]
 
   @@map("users")
 }
 
-// --- 3. Tabel Kategori Barang (Source: 6) ---
+// ==================== MASTER DATA ====================
 model Category {
-  id       Int       @id @default(autoincrement())
-  code     String?   @unique @db.VarChar(20)
-  name     String    @db.VarChar(100)
-  products Product[] // Relasi: Satu kategori punya banyak produk
+  id        Int       @id @default(autoincrement())
+  code      String?   @unique @db.VarChar(20)
+  name      String    @db.VarChar(100)
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@map("categories")
 }
 
-// --- 4. Tabel Brand/Merek (Source: 7) ---
 model Brand {
-  id       Int       @id @default(autoincrement())
-  code     String?   @unique @db.VarChar(20)
-  name     String    @db.VarChar(100)
-  products Product[] // Relasi: Satu brand punya banyak produk
+  id        Int       @id @default(autoincrement())
+  code      String?   @unique @db.VarChar(20)
+  name      String    @db.VarChar(100)
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@map("brands")
 }
 
-// --- 5. Tabel Supplier (Source: 17) ---
 model Supplier {
-  id        Int      @id @default(autoincrement())
-  code      String?  @unique @db.VarChar(20)
-  name      String   @db.VarChar(100)
-  phone     String?  @db.VarChar(20)
-  address   String?  @db.Text
-  createdAt DateTime @default(now())
+  id        Int        @id @default(autoincrement())
+  code      String?    @unique @db.VarChar(20)
+  name      String     @db.VarChar(100)
+  phone     String?    @db.VarChar(20)
+  address   String?    @db.Text
+  purchases Purchase[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
 
   @@map("suppliers")
 }
 
-// --- 6. Tabel Pelanggan (Source: 24 & PDF Hal 28) ---
 model Customer {
   id        Int      @id @default(autoincrement())
   code      String?  @unique @db.VarChar(20)
@@ -73,34 +82,220 @@ model Customer {
   email     String?  @db.VarChar(100)
   address   String?  @db.Text
   status    String?  @default("active") @db.VarChar(20)
+  sales     Sale[]
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@map("customers")
 }
 
-// --- 7. Tabel Barang/Produk (Utama) ---
+// ==================== PRODUCTS ====================
 model Product {
-  id         Int       @id @default(autoincrement())
-  sku        String    @unique @db.VarChar(50)
-  name       String    @db.VarChar(150)
-  price      Decimal   @db.Decimal(15, 2) // Harga Jual
-  buyPrice   Decimal   @default(0) @db.Decimal(15, 2) // Harga Beli
-  stock      Int       @default(0)
+  id          Int       @id @default(autoincrement())
+  sku         String    @unique @db.VarChar(50)
+  barcode     String?   @unique @db.VarChar(50)
+  name        String    @db.VarChar(150)
+  buyPrice    Decimal   @default(0) @db.Decimal(15, 2)
+  sellPrice   Decimal   @db.Decimal(15, 2)
+  stock       Int       @default(0)
+  minStock    Int       @default(1)
+  unit        String?   @db.VarChar(20)
+  location    String?   @db.VarChar(100)
+  expiredAt   DateTime?
+  size        String?   @db.VarChar(50)
+  color       String?   @db.VarChar(50)
+  description String?   @db.Text
   
-  // Relasi (Foreign Keys)
   categoryId Int?
   category   Category? @relation(fields: [categoryId], references: [id])
   brandId    Int?
   brand      Brand?    @relation(fields: [brandId], references: [id])
   
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  purchaseItems  PurchaseItem[]
+  saleItems      SaleItem[]
+  stockMovements StockMovement[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@map("products")
 }
 
-// --- 8. Metode Pembayaran (Source: 51) ---
-// Kita pakai Enum biar lebih aman datanya daripada CHECK constraint manual
+// ==================== PURCHASES ====================
+model Purchase {
+  id           Int            @id @default(autoincrement())
+  poNumber     String         @unique @db.VarChar(50)
+  purchaseDate DateTime       @default(now())
+  dueDate      DateTime?
+  supplierId   Int
+  supplier     Supplier       @relation(fields: [supplierId], references: [id])
+  subtotal     Decimal        @db.Decimal(15, 2)
+  otherCost    Decimal        @default(0) @db.Decimal(15, 2)
+  total        Decimal        @db.Decimal(15, 2)
+  status       PurchaseStatus @default(pending)
+  notes        String?        @db.Text
+  userId       Int
+  user         User           @relation(fields: [userId], references: [id])
+  
+  items    PurchaseItem[]
+  payments PurchasePayment[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("purchases")
+}
+
+enum PurchaseStatus {
+  pending
+  paid
+  received
+  debt
+}
+
+model PurchaseItem {
+  id         Int      @id @default(autoincrement())
+  purchaseId Int
+  purchase   Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  productId  Int
+  product    Product  @relation(fields: [productId], references: [id])
+  quantity   Int
+  buyPrice   Decimal  @db.Decimal(15, 2)
+  subtotal   Decimal  @db.Decimal(15, 2)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("purchase_items")
+}
+
+model PurchasePayment {
+  id            Int      @id @default(autoincrement())
+  purchaseId    Int
+  purchase      Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  paymentDate   DateTime @default(now())
+  amount        Decimal  @db.Decimal(15, 2)
+  paymentMethod String   @db.VarChar(50)
+  bankName      String?  @db.VarChar(50)
+  referenceCode String?  @db.VarChar(100)
+  notes         String?  @db.Text
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("purchase_payments")
+}
+
+// ==================== SALES ====================
+model Sale {
+  id            Int        @id @default(autoincrement())
+  invoiceNo     String     @unique @db.VarChar(50)
+  saleDate      DateTime   @default(now())
+  saleType      SaleType   @default(retail)
+  customerId    Int?
+  customer      Customer?  @relation(fields: [customerId], references: [id])
+  subtotal      Decimal    @db.Decimal(15, 2)
+  discount      Decimal    @default(0) @db.Decimal(15, 2)
+  tax           Decimal    @default(0) @db.Decimal(15, 2)
+  total         Decimal    @db.Decimal(15, 2)
+  amountPaid    Decimal    @default(0) @db.Decimal(15, 2)
+  change        Decimal    @default(0) @db.Decimal(15, 2)
+  status        SaleStatus @default(pending)
+  paymentMethod String?    @db.VarChar(50)
+  notes         String?    @db.Text
+  userId        Int
+  user          User       @relation(fields: [userId], references: [id])
+  
+  items SaleItem[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("sales")
+}
+
+enum SaleType {
+  retail
+  invoice
+}
+
+enum SaleStatus {
+  pending
+  paid
+  cancelled
+}
+
+model SaleItem {
+  id        Int      @id @default(autoincrement())
+  saleId    Int
+  sale      Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  productId Int
+  product   Product  @relation(fields: [productId], references: [id])
+  quantity  Int
+  sellPrice Decimal  @db.Decimal(15, 2)
+  subtotal  Decimal  @db.Decimal(15, 2)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("sale_items")
+}
+
+// ==================== STOCK MANAGEMENT ====================
+model StockMovement {
+  id           Int               @id @default(autoincrement())
+  productId    Int
+  product      Product           @relation(fields: [productId], references: [id])
+  movementType StockMovementType
+  quantity     Int
+  stockBefore  Int
+  stockAfter   Int
+  reference    String?           @db.VarChar(100)
+  notes        String?           @db.Text
+  userId       Int
+  user         User              @relation(fields: [userId], references: [id])
+  
+  createdAt DateTime @default(now())
+
+  @@map("stock_movements")
+}
+
+enum StockMovementType {
+  in
+  out
+  adjustment
+  return
+}
+
+// ==================== EXPENSES ====================
+model ExpenseType {
+  id       Int       @id @default(autoincrement())
+  name     String    @db.VarChar(100)
+  expenses Expense[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("expense_types")
+}
+
+model Expense {
+  id            Int         @id @default(autoincrement())
+  code          String      @unique @db.VarChar(50)
+  expenseTypeId Int
+  expenseType   ExpenseType @relation(fields: [expenseTypeId], references: [id])
+  name          String      @db.VarChar(150)
+  amount        Decimal     @db.Decimal(15, 2)
+  expenseDate   DateTime    @default(now())
+  notes         String?     @db.Text
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("expenses")
+}
+
+// ==================== PAYMENT METHODS ====================
 enum PaymentType {
   cash
   bank
@@ -110,16 +305,11 @@ enum PaymentType {
 
 model PaymentMethod {
   id   Int         @id @default(autoincrement())
-  name String      @db.VarChar(50) // BCA, Cash, GoPay
-  type PaymentType // Menggunakan Enum di atas
+  name String      @db.VarChar(50)
+  type PaymentType
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@map("payment_methods")
-}
-
-// --- 9. Tipe Pengeluaran Operasional (Source: 29) ---
-model ExpenseType {
-  id   Int    @id @default(autoincrement())
-  name String @db.VarChar(100) // Listrik, Sewa, Gaji
-
-  @@map("expense_types")
 }
