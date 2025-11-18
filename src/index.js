@@ -1,7 +1,10 @@
-import express from "express";
-import cors from "cors";
-import dotenv from "dotenv";
-import productRoutes from "./routes/productRoutes.js";
+// src/index.js
+import express from 'express';
+import cors from 'cors';
+import dotenv from 'dotenv';
+import allRoutes from './routes/index.js';
+// Impor error handler
+import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 dotenv.config();
 
@@ -10,20 +13,24 @@ const PORT = process.env.PORT || 3000;
 
 // Middleware
 app.use(cors());
-app.use(express.json()); // Supaya bisa baca JSON dari body request
+app.use(express.json());
 
-// Default Route (Cek Server)
+// Default Route
 app.get('/', (req, res) => {
-    res.json({ 
-        message: "🚀 API System Apoteker is Running!", 
-        status: "Active" 
-    });
+  res.json({ message: '🚀 API System Apoteker is Running!' });
 });
 
 // API Routes
-app.use('/api', productRoutes); 
-// nanti URL-nya jadi: http://localhost:3000/api/products
+app.use('/api', allRoutes);
+
+// --- PASANG HANDLER DI SINI ---
+// 404 Not Found Handler (jika rute tidak ada)
+app.use(notFoundHandler);
+
+// Global Error Handler (jika ada error di controller/handler)
+app.use(errorHandler);
+// ------------------------------
 
 app.listen(PORT, () => {
-    console.log(`🔥 Server berjalan di http://localhost:${PORT}`);
+  console.log(`🔥 Server berjalan di http://localhost:${PORT}`);
 });

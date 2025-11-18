@@ -1,60 +1,91 @@
-import * as productLogic from "../controllers/productController.js";
+import ProductController from '../controllers/productController.js';
+import ResponseFormatter from '../utils/ResponseFormatter.js';
 
-// 1. GET: Ambil Semua Produk
-export const getProducts = async (req, res) => {
-    try {
-        const response = await productLogic.getAllProductsLogic();
-        res.status(200).json(response);
-    } catch (error) {
-        res.status(500).json({ msg: error.message });
-    }
-};
-
-// 2. GET: Ambil Satu Produk by ID
-export const getProductById = async (req, res) => {
-    try {
-        const response = await productLogic.getProductByIdLogic(req.params.id);
-        
-        // Penting: Cek jika produknya null (tidak ketemu)
-        if (!response) {
-            return res.status(404).json({ msg: "Produk tidak ditemukan" });
+class ProductHandler {
+    static async getProducts(req, res) {
+        try {
+            const { products, pagination } = await ProductController.getAll(req.query);
+            res.status(200).json({ data: products, pagination: pagination });
+        } catch (error) {
+            res.status(500).json({ msg: error.message });
         }
-        
-        res.status(200).json(response);
-    } catch (error) {
-        // Error 500 ini untuk jika ID tidak valid, atau database error
-        res.status(500).json({ msg: error.message });
     }
-};
 
-// 3. POST: Tambah Produk Baru
-export const createProduct = async (req, res) => {
-    try {
-        const product = await productLogic.createProductLogic(req.body);
-        res.status(201).json({ msg: "Produk Berhasil Disimpan", data: product });
-    } catch (error) {
-        res.status(400).json({ msg: error.message });
+    static async getProductById(req, res) {
+        try {
+            const product = await ProductController.getById(req.params.id);
+            res.status(200).json(product);
+        } catch (error) {
+            res.status(404).json({ msg: error.message });
+        }
     }
-};
 
-// 4. PATCH: Update Produk
-export const updateProduct = async (req, res) => {
-    try {
-        const product = await productLogic.updateProductLogic(req.params.id, req.body);
-        res.status(200).json({ msg: "Produk Berhasil Diupdate", data: product });
-    } catch (error) {
-        // Error 400 jika gagal (misal: ID tidak ada, atau data tidak valid)
-        res.status(400).json({ msg: "Gagal Update Produk", error: error.message });
+    static async createProduct(req, res) {
+        try {
+            const product = await ProductController.create(req.body);
+            res.status(201).json({ msg: "Produk Berhasil Disimpan", data: product });
+        } catch (error) {
+            res.status(400).json({ msg: error.message });
+        }
     }
-};
 
-// 5. DELETE: Hapus Produk
-export const deleteProduct = async (req, res) => {
-    try {
-        await productLogic.deleteProductLogic(req.params.id);
-        res.status(200).json({ msg: "Produk Dihapus" });
-    } catch (error) {
-        // Error 400 jika gagal (misal: ID tidak ada)
-        res.status(400).json({ msg: "Gagal Hapus Produk", error: error.message });
+    static async updateProduct(req, res) {
+        try {
+            const product = await ProductController.update(req.params.id, req.body);
+            res.status(200).json({ msg: "Produk Berhasil Diupdate", data: product });
+        } catch (error) {
+            res.status(400).json({ msg: error.message });
+        }
     }
-};
+
+    static async deleteProduct(req, res) {
+        try {
+            const response = await ProductController.delete(req.params.id);
+            res.status(200).json(response);
+        } catch (error) {
+            res.status(400).json({ msg: error.message });
+        }
+    }
+
+    static async searchProducts(req, res) {
+        try {
+            const keyword = req.query.q;
+            if (!keyword) {
+                return res.status(400).json({ msg: "Search keyword 'q' is required" });
+            }
+            const products = await ProductController.search(keyword);
+            res.status(200).json(products);
+        } catch (error) {
+            res.status(500).json({ msg: error.message });
+        }
+    }
+
+    static async getLowStockProducts(req, res) {
+        try {
+            const products = await ProductController.getLowStock();
+            res.status(200).json(products);
+        } catch (error) {
+            res.status(500).json({ msg: error.message });
+        }
+    }
+
+    static async getExpiredProducts(req, res) {
+        try {
+            const products = await ProductController.getExpired(req.query.days);
+            res.status(200).json(products);
+        } catch (error) {
+            res.status(500).json({ msg: error.message });
+        }
+    }
+
+    static async getProductMovements(req, res) {
+        try {
+            const { movements, pagination } = await ProductController.getStockMovements(req.params.id, req.query);
+            res.status(200).json({ data: movements, pagination: pagination });
+        } catch (error) {
+            res.status(500).json({ msg: error.message });
+        }
+    }
+}
+
+export default ProductHandler;
