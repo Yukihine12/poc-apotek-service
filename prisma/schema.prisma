@@ -82,6 +82,7 @@ model Customer {
 model Product {
   id         Int       @id @default(autoincrement())
   sku        String    @unique @db.VarChar(50)
+  barcode    String    @unique @db.VarChar(50)
   name       String    @db.VarChar(150)
   price      Decimal   @db.Decimal(15, 2) // Harga Jual
   buyPrice   Decimal   @default(0) @db.Decimal(15, 2) // Harga Beli
