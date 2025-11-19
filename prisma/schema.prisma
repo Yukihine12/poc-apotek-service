@@ -80,21 +80,28 @@ model Customer {
 
 // --- 7. Tabel Barang/Produk (Utama) ---
 model Product {
-  id         Int       @id @default(autoincrement())
-  sku        String    @unique @db.VarChar(50)
-  name       String    @db.VarChar(150)
-  price      Decimal   @db.Decimal(15, 2) // Harga Jual
-  buyPrice   Decimal   @default(0) @db.Decimal(15, 2) // Harga Beli
-  stock      Int       @default(0)
+  id          Int      @id @default(autoincrement())
+  sku         String   @unique @db.VarChar(50)
+  barcode     String?  @unique @db.VarChar(50) // Tambahan sesuai PDF hal 9
+  name        String   @db.VarChar(150)
+  price       Decimal  @db.Decimal(15, 2) // Harga Jual
+  buyPrice    Decimal  @default(0) @db.Decimal(15, 2) // Harga Beli
+  stock       Int      @default(0)
+  minStock    Int      @default(0) // Tambahan untuk fitur Stok Menipis
+  unit        String?  @db.VarChar(20) // Pcs, Box, dll
+  expiredDate DateTime? // Tambahan untuk fitur Expired
+
+  // Relasi
+  categoryId  Int?
+  category    Category? @relation(fields: [categoryId], references: [id])
+  brandId     Int?
+  brand       Brand?    @relation(fields: [brandId], references: [id])
   
-  // Relasi (Foreign Keys)
-  categoryId Int?
-  category   Category? @relation(fields: [categoryId], references: [id])
-  brandId    Int?
-  brand      Brand?    @relation(fields: [brandId], references: [id])
-  
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  // Relasi ke Mutasi Stok (History)
+  stockMovements StockMovement[] 
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   @@map("products")
 }
@@ -122,4 +129,23 @@ model ExpenseType {
   name String @db.VarChar(100) // Listrik, Sewa, Gaji
 
   @@map("expense_types")
+}
+
+// --- 10. Tabel Mutasi Stok (Stock Movement) ---
+// Sesuai PDF Hal 12 "Alur Stok"
+model StockMovement {
+  id          Int      @id @default(autoincrement())
+  referenceNo String   @db.VarChar(50) // No Invoice / Ref
+  movementType String  @db.VarChar(20) // in, out, adjustment, return
+  productId   Int
+  product     Product  @relation(fields: [productId], references: [id])
+  quantity    Int      // Bisa positif (masuk) atau negatif (keluar)
+  stockBefore Int
+  stockAfter  Int
+  
+  date        DateTime @default(now())
+  userId      Int?     // Siapa yang input
+  notes       String?  @db.Text
+
+  @@map("stock_movements")
 }

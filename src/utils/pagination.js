@@ -1,24 +1,48 @@
-// Kita buat class agar mudah dipakai ulang
 class Pagination {
-    constructor(page, limit) {
-        // Ambil 'page' dari query, ubah jadi angka. 
-        // Jika tidak ada, pakai default halaman 1
-        this.page = Math.max(1, parseInt(page) || 1);
+  /**
+   * 1. Ambil parameter halaman & limit, lalu hitung skip (offset)
+   * Dipakai di Controller: const { page, limit, skip } = Pagination.getParams(req.query);
+   */
+  static getParams(query = {}) {
+    // Pastikan page minimal 1
+    const page = Math.max(1, parseInt(query.page) || 1);
+    // Default limit 10 jika tidak ada
+    const limit = parseInt(query.limit) || 10;
+    // Hitung berapa data yang harus dilewati
+    const skip = (page - 1) * limit;
 
-        // Ambil 'limit' dari query. 
-        // Jika tidak ada, pakai default 10 item per halaman
-        this.limit = parseInt(limit) || 10;
-    }
+    return { page, limit, skip };
+  }
 
-    /**
-     * Menghitung offset (data yang harus dilewati)
-     * Rumus: (halaman - 1) * batas data
-     * Contoh (page=2, limit=10): (2-1) * 10 = 10 (lewati 10 data pertama)
-     */
-    getOffset() {
-        return (this.page - 1) * this.limit;
+  /**
+   * 2. Ambil parameter sorting (urutan)
+   * Dipakai di Controller: orderBy: Pagination.getSortParams(filters)
+   */
+  static getSortParams(query = {}, defaultSort = { createdAt: 'desc' }) {
+    if (query.sortBy) {
+      // Cek apakah order 'asc' atau 'desc' (default desc)
+      const order = query.order === 'asc' ? 'asc' : 'desc';
+      // Return object format Prisma: { namaKolom: 'asc' }
+      return { [query.sortBy]: order };
     }
+    return defaultSort;
+  }
+
+  /**
+   * 3. Generate metadata pagination untuk response JSON
+   * Dipakai di Controller: const pagination = Pagination.getMetadata(total, page, limit);
+   */
+  static getMetadata(total, page, limit) {
+    const totalPages = Math.ceil(total / limit);
+    return {
+      total,          // Total semua data
+      page,           // Halaman saat ini
+      limit,          // Batas per halaman
+      totalPages,     // Total halaman
+      hasNextPage: page < totalPages, // Apakah ada halaman selanjutnya?
+      hasPrevPage: page > 1,          // Apakah ada halaman sebelumnya?
+    };
+  }
 }
 
-// Ekspor class ini agar bisa di-import
 export default Pagination;
