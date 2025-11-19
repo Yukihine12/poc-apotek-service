@@ -7,28 +7,30 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// --- 1. Tabel Role/Jabatan (Source: 47) ---
+// --- Master Data ---
+
 model Role {
   id          Int      @id @default(autoincrement())
-  code        String?  @unique @db.VarChar(20) // Contoh: '0001'
-  name        String   @db.VarChar(50)         // admin, kasir
+  code        String?  @unique @db.VarChar(20)
+  name        String   @db.VarChar(50)
   description String?  @db.Text
-  users       User[]   // Relasi ke User (Satu role punya banyak user)
+  users       User[]
 
-  @@map("roles") // Nama tabel di database nanti jadi 'roles'
+  @@map("roles")
 }
 
 // --- 2. Tabel User (Source: 46) ---
 model User {
-  id        Int      @id @default(autoincrement())
-  username  String   @unique @db.VarChar(50)
-  password  String   @db.VarChar(255)
-  fullName  String?  @db.VarChar(100)
-  roleId    Int?
-  role      Role?    @relation(fields: [roleId], references: [id])
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-
+  id             Int             @id @default(autoincrement())
+  username       String          @unique @db.VarChar(50)
+  password       String          @db.VarChar(255)
+  fullName       String?         @db.VarChar(100)
+  roleId         Int?
+  role           Role?           @relation(fields: [roleId], references: [id])
+  isActive       Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  stockMovements StockMovement[] // Relasi user yang input stok
+  
   @@map("users")
 }
 
@@ -37,7 +39,7 @@ model Category {
   id       Int       @id @default(autoincrement())
   code     String?   @unique @db.VarChar(20)
   name     String    @db.VarChar(100)
-  products Product[] // Relasi: Satu kategori punya banyak produk
+  products Product[]
 
   @@map("categories")
 }
@@ -47,19 +49,22 @@ model Brand {
   id       Int       @id @default(autoincrement())
   code     String?   @unique @db.VarChar(20)
   name     String    @db.VarChar(100)
-  products Product[] // Relasi: Satu brand punya banyak produk
+  products Product[]
 
   @@map("brands")
 }
 
 // --- 5. Tabel Supplier (Source: 17) ---
 model Supplier {
-  id        Int      @id @default(autoincrement())
-  code      String?  @unique @db.VarChar(20)
-  name      String   @db.VarChar(100)
-  phone     String?  @db.VarChar(20)
-  address   String?  @db.Text
-  createdAt DateTime @default(now())
+  id             Int             @id @default(autoincrement())
+  code           String?         @unique @db.VarChar(20)
+  name           String          @db.VarChar(100)
+  phone          String?         @db.VarChar(20)
+  address        String?         @db.Text
+  createdAt      DateTime        @default(now())
+  
+  products       Product[]       // Relasi: Supplier default produk
+  stockMovements StockMovement[] // Relasi: Supplier di riwayat stok
 
   @@map("suppliers")
 }
@@ -74,31 +79,46 @@ model Customer {
   address   String?  @db.Text
   status    String?  @default("active") @db.VarChar(20)
   createdAt DateTime @default(now())
+  // sales     Sale[] // (Akan diaktifkan saat modul Sale dibuat)
 
   @@map("customers")
 }
 
-// --- 7. Tabel Barang/Produk (Utama) ---
+// --- Model Utama (Product) Final ---
 model Product {
   id          Int      @id @default(autoincrement())
+  
+  // Tab Standard
   sku         String   @unique @db.VarChar(50)
-  barcode     String?  @unique @db.VarChar(50) // Tambahan sesuai PDF hal 9
+  barcode     String?  @unique @db.VarChar(50)
   name        String   @db.VarChar(150)
   price       Decimal  @db.Decimal(15, 2) // Harga Jual
   buyPrice    Decimal  @default(0) @db.Decimal(15, 2) // Harga Beli
+  unit        String?  @db.VarChar(20)    // Satuan (Pcs, Box, dll)
+  
+  // Stok
   stock       Int      @default(0)
-  minStock    Int      @default(0) // Tambahan untuk fitur Stok Menipis
-  unit        String?  @db.VarChar(20) // Pcs, Box, dll
-  expiredDate DateTime? // Tambahan untuk fitur Expired
+  minStock    Int      @default(0)
+
+  // Tab Advanced (Fitur Tambahan)
+  location    String?  @db.VarChar(100)   // Lokasi Rak
+  size        String?  @db.VarChar(50)    // Ukuran
+  color       String?  @db.VarChar(50)    // Warna
+  description String?  @db.Text           // Keterangan
+  image       String?  @db.VarChar(255)   // Path Gambar
+  expiredDate DateTime?
 
   // Relasi
   categoryId  Int?
   category    Category? @relation(fields: [categoryId], references: [id])
+  
   brandId     Int?
   brand       Brand?    @relation(fields: [brandId], references: [id])
   
-  // Relasi ke Mutasi Stok (History)
-  stockMovements StockMovement[] 
+  supplierId  Int?
+  supplier    Supplier? @relation(fields: [supplierId], references: [id])
+  
+  stockMovements StockMovement[]
 
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -131,21 +151,27 @@ model ExpenseType {
   @@map("expense_types")
 }
 
-// --- 10. Tabel Mutasi Stok (Stock Movement) ---
-// Sesuai PDF Hal 12 "Alur Stok"
+// --- History Stok (Kartu Stok) ---
 model StockMovement {
-  id          Int      @id @default(autoincrement())
-  referenceNo String   @db.VarChar(50) // No Invoice / Ref
-  movementType String  @db.VarChar(20) // in, out, adjustment, return
-  productId   Int
-  product     Product  @relation(fields: [productId], references: [id])
-  quantity    Int      // Bisa positif (masuk) atau negatif (keluar)
-  stockBefore Int
-  stockAfter  Int
+  id           Int      @id @default(autoincrement())
+  referenceNo  String   @db.VarChar(50)
+  movementType String   @db.VarChar(20) // in, out, adjustment, return
   
-  date        DateTime @default(now())
-  userId      Int?     // Siapa yang input
-  notes       String?  @db.Text
+  productId    Int
+  product      Product  @relation(fields: [productId], references: [id])
+  
+  quantity     Int
+  stockBefore  Int
+  stockAfter   Int
+  date         DateTime @default(now())
+  
+  supplierId   Int?
+  supplier     Supplier? @relation(fields: [supplierId], references: [id])
+  
+  userId       Int?
+  user         User?     @relation(fields: [userId], references: [id])
+  
+  notes        String?  @db.Text
 
   @@map("stock_movements")
 }
